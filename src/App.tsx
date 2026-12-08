@@ -128,7 +128,7 @@ export default function App() {
       }
 
       // Hasil_Jawaban: Merge fetched results with local CBT cache and respect reset timestamp
-      const lastResetStr = localStorage.getItem('stm_last_reset_timestamp');
+      const lastResetStr = localStorage.getItem('projap_sjl_last_reset_timestamp');
       const lastResetTime = lastResetStr ? Number(lastResetStr) : 0;
 
       // Filter out sheet results that are from before the last reset
@@ -227,7 +227,7 @@ export default function App() {
     let bc: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        bc = new BroadcastChannel('stm_sync_channel');
+        bc = new BroadcastChannel('projap_sjl_sync_channel');
         bc.onmessage = () => {
           syncDataFromSheets(true);
         };
@@ -238,7 +238,7 @@ export default function App() {
 
     // 5. Cross-tab storage event
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'stm_last_sync_timestamp' || e.key === 'stm_results_cache') {
+      if (e.key === 'projap_sjl_last_sync_timestamp' || e.key === 'projap_sjl_results_cache') {
         syncDataFromSheets(true);
       }
     };

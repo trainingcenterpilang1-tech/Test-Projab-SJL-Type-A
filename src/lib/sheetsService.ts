@@ -16,16 +16,16 @@ import {
 import { getAccessToken } from './firebase';
 
 const STORAGE_KEYS = {
-  PARTICIPANTS: 'stm_participants_cache',
-  DATA_PESERTA: 'stm_data_peserta_cache',
-  DATA_LOGIN: 'stm_data_login_cache',
-  QUESTIONS: 'stm_questions_cache',
-  RESULTS: 'stm_results_cache',
-  CONFIG: 'stm_exam_config',
-  APPS_SCRIPT_URL: 'stm_apps_script_url',
-  SPREADSHEET_ID: 'stm_spreadsheet_id',
-  SPREADSHEET_URL: 'stm_spreadsheet_url',
-  ADMIN_PASSWORD: 'stm_admin_password',
+  PARTICIPANTS: 'projap_sjl_participants_cache',
+  DATA_PESERTA: 'projap_sjl_data_peserta_cache',
+  DATA_LOGIN: 'projap_sjl_data_login_cache',
+  QUESTIONS: 'projap_sjl_questions_cache',
+  RESULTS: 'projap_sjl_results_cache',
+  CONFIG: 'projap_sjl_exam_config',
+  APPS_SCRIPT_URL: 'projap_sjl_apps_script_url',
+  SPREADSHEET_ID: 'projap_sjl_spreadsheet_id',
+  SPREADSHEET_URL: 'projap_sjl_spreadsheet_url',
+  ADMIN_PASSWORD: 'projap_sjl_admin_password',
 };
 
 export const APPS_SCRIPT_STORAGE_KEY = STORAGE_KEYS.APPS_SCRIPT_URL;
@@ -158,85 +158,7 @@ export const isCustomSpreadsheetConfigured = (): boolean => {
   return false;
 };
 
-async function saveSpreadsheetConfigToCloud(partial: {
-  spreadsheetId?: string;
-  spreadsheetUrl?: string;
-  appsScriptUrl?: string;
-}): Promise<boolean> {
-  const payload = {
-    spreadsheetId: partial.spreadsheetId ?? getSpreadsheetId(),
-    spreadsheetUrl: partial.spreadsheetUrl ?? getSpreadsheetUrl(),
-    appsScriptUrl: partial.appsScriptUrl ?? getAppsScriptUrl(),
-    updatedAt: Date.now(),
-  };
-  const jsonString = JSON.stringify(payload);
-  let savedToCloud = false;
-
-  try {
-    const patchRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?nip=eq.__CONFIG_SPREADSHEET__`,
-      {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation',
-        },
-        body: JSON.stringify({ nama: jsonString }),
-      }
-    );
-
-    if (patchRes.ok) {
-      const patchData = await patchRes.json().catch(() => []);
-      if (Array.isArray(patchData) && patchData.length > 0) {
-        savedToCloud = true;
-      }
-    }
-
-    if (!savedToCloud) {
-      const postRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation',
-        },
-        body: JSON.stringify({
-          nip: '__CONFIG_SPREADSHEET__',
-          nama: jsonString,
-          jenis_training: 'CONFIG',
-          departemen: 'SYSTEM',
-        }),
-      });
-      if (postRes.ok) {
-        savedToCloud = true;
-      }
-    }
-  } catch (err) {
-    console.warn('[SpreadsheetConfig] Error saving to Supabase:', err);
-  }
-
-  // Secondary: also sync to Express server API when running locally
-  try {
-    await fetch('/api/sheets/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        spreadsheetId: payload.spreadsheetId,
-        spreadsheetUrl: payload.spreadsheetUrl,
-        appsScriptUrl: payload.appsScriptUrl,
-      }),
-    });
-  } catch {
-    // Ignore on static hosting / Vercel
-  }
-
-  return savedToCloud;
-}
-
-export const saveCustomSpreadsheet = (idOrUrl: string): {
+export const saveCustomSpreadsheet = (_idOrUrl: string): {
   success: boolean;
   id: string;
   url: string;
@@ -244,44 +166,17 @@ export const saveCustomSpreadsheet = (idOrUrl: string): {
   cloudPromise?: Promise<boolean>;
 } => {
   try {
-    const extractedId = extractSpreadsheetId(idOrUrl);
-    if (!extractedId || extractedId.length < 15) {
-      return {
-        success: false,
-        id: '',
-        url: '',
-        message: 'Format Link atau ID Spreadsheet tidak valid. Pastikan link diawali https://docs.google.com/spreadsheets/d/...',
-      };
-    }
-
-    const url = idOrUrl.trim().startsWith('http') ? idOrUrl.trim() : `https://docs.google.com/spreadsheets/d/${extractedId}/edit`;
-    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, extractedId);
-    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, url);
-
-    // Clear caches so fresh data will be fetched from new spreadsheet
-    clearAllSheetCaches();
-
-    // Sync active spreadsheetId & URL to Supabase Cloud Database so all devices & Vercel deployments target the same spreadsheet
-    const cloudPromise = saveSpreadsheetConfigToCloud({
-      spreadsheetId: extractedId,
-      spreadsheetUrl: url,
-    });
-
-    return {
-      success: true,
-      id: extractedId,
-      url,
-      message: 'Spreadsheet baru berhasil disimpan dan diterapkan!',
-      cloudPromise,
-    };
-  } catch (e: any) {
-    return {
-      success: false,
-      id: '',
-      url: '',
-      message: e.message || 'Gagal menyimpan konfigurasi spreadsheet',
-    };
-  }
+    localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
+    localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+  } catch {}
+  clearAllSheetCaches();
+  return {
+    success: true,
+    id: SPREADSHEET_ID,
+    url: SPREADSHEET_URL,
+    message: 'Spreadsheet dikunci permanen ke Google Spreadsheet resmi Test Projap SJL.',
+    cloudPromise: Promise.resolve(true),
+  };
 };
 
 export const resetCustomSpreadsheet = (): Promise<boolean> => {
@@ -289,10 +184,7 @@ export const resetCustomSpreadsheet = (): Promise<boolean> => {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
     clearAllSheetCaches();
-    return saveSpreadsheetConfigToCloud({
-      spreadsheetId: SPREADSHEET_ID,
-      spreadsheetUrl: SPREADSHEET_URL,
-    });
+    return Promise.resolve(true);
   } catch (e) {
     console.warn('Error resetting spreadsheet config:', e);
     return Promise.resolve(false);
@@ -478,140 +370,53 @@ export function formatResultRowValues(result: ExamResult, totalQuestions: number
 }
 
 export const getAppsScriptUrl = (): string => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
-    if (saved && saved.trim() && saved.trim().startsWith('https://script.google.com/')) {
-      if (
-        saved.includes('AKfycbY06qqZDQZveqy2g095bUCAQsmieMuloWMp6GtmPs5qfAF_caeL3ELaZVbpXzucBFncw') ||
-        saved.includes('AKfycbx9-Oz1aIflQQ3JyHA93Kwprdpym5i7v2w5h4Ik2urNCoYPXo8Y8Lzwy9ws5OV4bNMI')
-      ) {
-        localStorage.removeItem(STORAGE_KEYS.APPS_SCRIPT_URL);
-        return PERMANENT_APPS_SCRIPT_URL || '';
-      }
-      return saved.trim();
-    }
-  } catch {
-    // Ignore
-  }
-  return PERMANENT_APPS_SCRIPT_URL || '';
+  return PERMANENT_APPS_SCRIPT_URL;
 };
 
 export const syncServerSpreadsheetConfig = async (): Promise<boolean> => {
-  let changed = false;
-
-  const applyRemoteConfig = (remoteId?: string, remoteUrl?: string, remoteScript?: string) => {
-    if (remoteScript && typeof remoteScript === 'string' && remoteScript.trim().startsWith('https://script.google.com/')) {
-      const cleanScript = remoteScript.trim();
-      const currentScript = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
-      if (!currentScript || currentScript !== cleanScript) {
-        localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, cleanScript);
-      }
-    }
-
-    if (remoteId && typeof remoteId === 'string' && remoteId.trim()) {
-      const cleanId = remoteId.trim();
-      const currentEffectiveId = getSpreadsheetId();
-      const cleanUrl =
-        remoteUrl && typeof remoteUrl === 'string' && remoteUrl.trim()
-          ? remoteUrl.trim()
-          : (cleanId === SPREADSHEET_ID ? SPREADSHEET_URL : `https://docs.google.com/spreadsheets/d/${cleanId}/edit`);
-
-      if (cleanId !== currentEffectiveId) {
-        if (cleanId === SPREADSHEET_ID) {
-          localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
-          localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-        } else {
-          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, cleanId);
-          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, cleanUrl);
-        }
-        clearAllSheetCaches();
-        changed = true;
-      } else if (cleanId !== SPREADSHEET_ID) {
-        const currentUrl = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL);
-        if (currentUrl !== cleanUrl) {
-          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, cleanUrl);
-        }
-      }
-    }
-  };
-
-  // 1. Primary: Read active Spreadsheet & Apps Script config directly from Supabase Cloud Database
-  // Works identically on Vercel, different devices, incognito, and different accounts
+  // Permanent Spreadsheet & Apps Script URL: clear any stale overrides from previous remix caches
   try {
-    const supabaseUrl = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?select=nama&nip=eq.__CONFIG_SPREADSHEET__`;
-    const cloudRes = await fetch(supabaseUrl, {
-      method: 'GET',
-      headers: {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        'Accept': 'application/json',
-      },
-      cache: 'no-store',
+    const staleKeys = [
+      'stm_participants_cache',
+      'stm_data_peserta_cache',
+      'stm_data_login_cache',
+      'stm_questions_cache',
+      'stm_results_cache',
+      'stm_exam_config',
+      'stm_apps_script_url',
+      'stm_spreadsheet_id',
+      'stm_spreadsheet_url',
+      'stm_last_sync_timestamp',
+      'stm_last_reset_timestamp',
+      'stm_pintar_credentials_cache',
+      'stm_custom_gform_url',
+      'stm_custom_gform_schema',
+      STORAGE_KEYS.APPS_SCRIPT_URL,
+      STORAGE_KEYS.SPREADSHEET_ID,
+      STORAGE_KEYS.SPREADSHEET_URL,
+    ];
+    staleKeys.forEach((k) => {
+      try {
+        localStorage.removeItem(k);
+      } catch {}
     });
-
-    if (cloudRes.ok) {
-      const rows = await cloudRes.json();
-      if (Array.isArray(rows) && rows.length > 0 && rows[0]?.nama) {
-        try {
-          const parsed = JSON.parse(rows[0].nama);
-          if (parsed && typeof parsed === 'object') {
-            applyRemoteConfig(parsed.spreadsheetId, parsed.spreadsheetUrl, parsed.appsScriptUrl);
-            return changed;
-          }
-        } catch (e) {
-          console.warn('[SpreadsheetConfig] Failed to parse Supabase spreadsheet config JSON:', e);
-        }
-      } else if (Array.isArray(rows) && rows.length === 0) {
-        // Cloud row doesn't exist yet: check local Express or existing custom localStorage to bootstrap Cloud
-        const localCustomId = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
-        const localCustomUrl = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL);
-        const localScript = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
-        if ((localCustomId && localCustomId.trim() !== SPREADSHEET_ID) || (localScript && localScript.trim() !== PERMANENT_APPS_SCRIPT_URL)) {
-          await saveSpreadsheetConfigToCloud({
-            spreadsheetId: localCustomId?.trim() || SPREADSHEET_ID,
-            spreadsheetUrl: localCustomUrl?.trim() || SPREADSHEET_URL,
-            appsScriptUrl: localScript?.trim() || PERMANENT_APPS_SCRIPT_URL,
-          });
-          return changed;
-        }
-      }
-    }
   } catch {
-    // Fall through to local server check
+    // Ignore storage access errors
   }
-
-  // 2. Secondary: Fallback to local Express /api/sheets/config if available
-  try {
-    const res = await fetch('/api/sheets/config', { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      const serverId = typeof data.spreadsheetId === 'string' ? data.spreadsheetId.trim() : '';
-      const serverScript = typeof data.appsScriptUrl === 'string' ? data.appsScriptUrl.trim() : '';
-      if ((serverId && serverId !== SPREADSHEET_ID) || serverScript) {
-        applyRemoteConfig(serverId || undefined, data.spreadsheetUrl, serverScript);
-      }
-    }
-  } catch {
-    // Ignore offline / static hosting 404
-  }
-
-  return changed;
+  return false;
 };
 
-export const saveAppsScriptUrl = (url: string): Promise<boolean> => {
+export const saveAppsScriptUrl = (_url: string): Promise<boolean> => {
   try {
-    const clean = url.trim();
-    localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, clean);
-    // Sync with Cloud Database & server immediately so all participants on mobile phones use this URL!
-    return saveSpreadsheetConfigToCloud({ appsScriptUrl: clean });
-  } catch (e) {
-    console.warn('Error saving Apps Script URL:', e);
-    return Promise.resolve(false);
+    localStorage.removeItem(STORAGE_KEYS.APPS_SCRIPT_URL);
+  } catch {
+    // Ignore
   }
+  return Promise.resolve(true);
 };
 
 export const GOOGLE_APPS_SCRIPT_TEMPLATE = `/**
- * GOOGLE APPS SCRIPT: PENERIMA HASIL UJIAN TRAINING PROJAP / CSCI
+ * GOOGLE APPS SCRIPT: PENERIMA HASIL UJIAN TRAINING PROJAP SJL
  * Sheet Target: Hasil_Jawaban (Mendukung 30+ Butir Soal Lengkap) & Data_Peserta
  *
  * CARA PASANG / PERBARUI DI GOOGLE SPREADSHEET:
@@ -1120,10 +925,10 @@ export const saveCachedConfig = (config: ExamConfig) => {
 };
 
 export const fetchServerExamConfig = async (): Promise<ExamConfig | null> => {
-  // 1. Primary: Query Supabase Cloud Database row (__CONFIG_EXAM__)
-  // Guarantees synchronization on Vercel, incognito windows, Android, iPhone, and all laptops
+  // 1. Primary: Query isolated Supabase Cloud Database row (__PROJAP_SJL_CONFIG_EXAM__)
+  // Guarantees synchronization on Vercel, incognito windows, Android, iPhone, and all laptops without cross-app interference
   try {
-    const supabaseUrl = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?select=nama&nip=eq.__CONFIG_EXAM__`;
+    const supabaseUrl = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?select=nama&nip=eq.__PROJAP_SJL_CONFIG_EXAM__`;
     const res = await fetch(supabaseUrl, {
       method: 'GET',
       headers: {
@@ -1201,10 +1006,10 @@ export const saveServerExamConfig = async (config: ExamConfig): Promise<{
   const configJsonString = JSON.stringify(cleanConfig);
   let savedToCloud = false;
 
-  // 1. Primary: Save directly to Supabase Cloud Database row (__CONFIG_EXAM__)
-  // Ensures settings persist across Vercel, mobile devices, Incognito, and all sessions
+  // 1. Primary: Save directly to isolated Supabase Cloud Database row (__PROJAP_SJL_CONFIG_EXAM__)
+  // Ensures settings persist across Vercel, mobile devices, Incognito, and all sessions without affecting or being affected by other apps
   try {
-    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?nip=eq.__CONFIG_EXAM__`, {
+    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?nip=eq.__PROJAP_SJL_CONFIG_EXAM__`, {
       method: 'PATCH',
       headers: {
         'apikey': SUPABASE_ANON_KEY,
@@ -1232,7 +1037,7 @@ export const saveServerExamConfig = async (config: ExamConfig): Promise<{
           'Prefer': 'return=representation',
         },
         body: JSON.stringify({
-          nip: '__CONFIG_EXAM__',
+          nip: '__PROJAP_SJL_CONFIG_EXAM__',
           nama: configJsonString,
           jenis_training: 'CONFIG',
           departemen: 'SYSTEM',
@@ -1281,14 +1086,14 @@ export const saveServerExamConfig = async (config: ExamConfig): Promise<{
   };
 };
 
-export const SYNC_EVENT_NAME = 'stm_realtime_sync_event';
+export const SYNC_EVENT_NAME = 'projap_sjl_realtime_sync_event';
 
 export const triggerAppSync = () => {
   try {
-    localStorage.setItem('stm_last_sync_timestamp', String(Date.now()));
+    localStorage.setItem('projap_sjl_last_sync_timestamp', String(Date.now()));
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME));
     if (typeof BroadcastChannel !== 'undefined') {
-      const bc = new BroadcastChannel('stm_sync_channel');
+      const bc = new BroadcastChannel('projap_sjl_sync_channel');
       bc.postMessage({ type: 'SYNC', timestamp: Date.now() });
       bc.close();
     }
@@ -1415,7 +1220,7 @@ async function fetchPublicGvizRows(sheetName: string): Promise<any[]> {
   return res.rows;
 }
 
-const PINTAR_CACHE_KEY = 'stm_pintar_credentials_cache';
+const PINTAR_CACHE_KEY = 'projap_sjl_pintar_credentials_cache';
 
 function getLocalPintarCache(): Record<string, { nomorWa?: string; emailPintar: string; passwordPintar: string }> {
   try {
@@ -1907,20 +1712,34 @@ export async function fetchQuestionsFromSheet(): Promise<Question[]> {
       const questions: Question[] = [];
       for (let i = 0; i < gvizRows.length; i++) {
         const c = gvizRows[i]?.c || [];
-        const idVal = c[0]?.v !== undefined ? Number(c[0].v) : i + 1;
-        const pertanyaan = c[1]?.v !== undefined ? String(c[1].v).trim() : '';
-        const pilihanA = c[2]?.v !== undefined ? String(c[2].v).trim() : '';
-        const pilihanB = c[3]?.v !== undefined ? String(c[3].v).trim() : '';
-        const pilihanC = c[4]?.v !== undefined ? String(c[4].v).trim() : '';
-        const pilihanD = c[5]?.v !== undefined ? String(c[5].v).trim() : '';
-        const kunciRaw = c[6]?.v !== undefined ? String(c[6].v).trim().toUpperCase() : 'A';
-        const bobot = c[7]?.v !== undefined ? Number(c[7].v) || 10 : 10;
-        const kategori = c[8]?.v !== undefined ? String(c[8].v).trim() : 'Training Evabul SC';
-        const penjelasan = c[9]?.v !== undefined ? String(c[9].v).trim() : '';
+        const rawId = c[0]?.v !== undefined && c[0]?.v !== null ? String(c[0].v).trim() : '';
+        const idVal = Number(rawId);
+        const pertanyaan = c[1]?.v !== undefined && c[1]?.v !== null ? String(c[1].v).trim() : '';
+        const pilihanA = c[2]?.v !== undefined && c[2]?.v !== null ? String(c[2].v).trim() : '';
+        const pilihanB = c[3]?.v !== undefined && c[3]?.v !== null ? String(c[3].v).trim() : '';
+        const pilihanC = c[4]?.v !== undefined && c[4]?.v !== null ? String(c[4].v).trim() : '';
+        const pilihanD = c[5]?.v !== undefined && c[5]?.v !== null ? String(c[5].v).trim() : '';
+        const kunciRaw = c[6]?.v !== undefined && c[6]?.v !== null ? String(c[6].v).trim().toUpperCase() : 'A';
+        const bobot = c[7]?.v !== undefined && c[7]?.v !== null ? Number(c[7].v) || 10 : 10;
+        const kategori = c[8]?.v !== undefined && c[8]?.v !== null ? String(c[8].v).trim() : 'Training Projap SJL';
+        const penjelasan = c[9]?.v !== undefined && c[9]?.v !== null ? String(c[9].v).trim() : '';
+
+        // Skip header row if Google GViz includes it inside rows
+        const lowerPertanyaan = pertanyaan.toLowerCase();
+        const lowerId = rawId.toLowerCase();
+        if (
+          lowerId === 'no' ||
+          lowerId === 'id' ||
+          lowerPertanyaan === 'pertanyaan' ||
+          lowerPertanyaan === 'soal' ||
+          pilihanA.toLowerCase() === 'pilihan_a'
+        ) {
+          continue;
+        }
 
         if (pertanyaan && pilihanA) {
           questions.push({
-            id: Number(idVal) || i + 1,
+            id: !isNaN(idVal) && idVal > 0 ? idVal : questions.length + 1,
             pertanyaan,
             pilihanA,
             pilihanB,
@@ -1928,7 +1747,7 @@ export async function fetchQuestionsFromSheet(): Promise<Question[]> {
             pilihanD,
             kunciJawaban: kunciRaw.charAt(0) || 'A',
             bobot,
-            kategori: kategori || 'Training Evabul SC',
+            kategori: kategori || 'Training Projap SJL',
             penjelasan,
           });
         }
@@ -2476,19 +2295,23 @@ export async function pushAllResultsToSheet(resultsToPush: ExamResult[]): Promis
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ results: resultsToPush, scriptUrl, spreadsheetId, token: token || undefined }),
     });
-    serverReached = true;
-    const data = await serverRes.json().catch(() => ({}));
-    if (serverRes.ok && data.success) {
-      const marked = getCachedResults().map((r) => ({ ...r, syncedToSheet: true }));
-      saveCachedResults(marked);
-      triggerAppSync();
-      return {
-        success: true,
-        deliveredCount: resultsToPush.length,
-        message: data.message || `Berhasil mengirim ${resultsToPush.length} hasil ujian ke sheet Hasil_Jawaban!`,
-      };
-    } else if (data?.message) {
-      serverErrorMsg = data.message;
+    if (serverRes.status !== 404 && serverRes.status !== 405) {
+      const data = await serverRes.json().catch(() => null);
+      if (data && typeof data === 'object') {
+        serverReached = true;
+        if (serverRes.ok && data.success) {
+          const marked = getCachedResults().map((r) => ({ ...r, syncedToSheet: true }));
+          saveCachedResults(marked);
+          triggerAppSync();
+          return {
+            success: true,
+            deliveredCount: resultsToPush.length,
+            message: data.message || `Berhasil mengirim ${resultsToPush.length} hasil ujian ke sheet Hasil_Jawaban!`,
+          };
+        } else if (data.message) {
+          serverErrorMsg = data.message;
+        }
+      }
     }
   } catch {
     serverReached = false;
@@ -2583,32 +2406,40 @@ export async function setupHasilJawabanHeader(): Promise<{ success: boolean; mes
   const token = await getAccessToken();
 
   // 1. Try server proxy first
+  let serverHandled = false;
   try {
     const res = await fetch('/api/sheets/init-header', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ scriptUrl, spreadsheetId }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success) {
-      return { success: true, message: data.message || 'Header kolom Hasil_Jawaban (A1:AQ1 - Soal 1 s/d 30) berhasil diperbarui di Google Spreadsheet!' };
-    }
-    if (!res.ok && data?.message && !token) {
-      return { success: false, message: data.message };
+    if (res.status !== 404 && res.status !== 405) {
+      const data = await res.json().catch(() => null);
+      if (data && typeof data === 'object') {
+        serverHandled = true;
+        if (res.ok && data.success) {
+          return { success: true, message: data.message || 'Header kolom Hasil_Jawaban (A1:AQ1 - Soal 1 s/d 30) berhasil diperbarui di Google Spreadsheet!' };
+        }
+        if (!res.ok && data.message && !token) {
+          return { success: false, message: data.message };
+        }
+      }
     }
   } catch {
-    if (scriptUrl) {
-      try {
-        await fetch(scriptUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'init_header', spreadsheetId }),
-        });
-        return { success: true, message: 'Header kolom Hasil_Jawaban (A1:AQ1 - Soal 1 s/d 30) berhasil disiapkan di Google Spreadsheet!' };
-      } catch (e: any) {
-        console.warn('Apps script init header error:', e);
-      }
+    serverHandled = false;
+  }
+
+  if (!serverHandled && scriptUrl) {
+    try {
+      await fetch(scriptUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'init_header', spreadsheetId }),
+      });
+      return { success: true, message: 'Header kolom Hasil_Jawaban (A1:AQ1 - Soal 1 s/d 30) berhasil disiapkan di Google Spreadsheet!' };
+    } catch (e: any) {
+      console.warn('Apps script init header error:', e);
     }
   }
 
@@ -2728,7 +2559,7 @@ export async function clearAllResultsFromSheet(resultsToClear?: ExamResult[]): P
   // Clear local cache immediately and record reset timestamp
   clearCachedResults();
   try {
-    localStorage.setItem('stm_last_reset_timestamp', String(Date.now()));
+    localStorage.setItem('projap_sjl_last_reset_timestamp', String(Date.now()));
   } catch {}
 
   const scriptUrl = getAppsScriptUrl();

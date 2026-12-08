@@ -49,6 +49,13 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="h-8 sm:h-9 px-1.5 py-0.5 bg-white rounded-lg border border-slate-200 flex items-center justify-center shadow-xs">
               <img
                 src="https://upload.wikimedia.org/wikipedia/commons/4/44/Indomaret.svg?utm_source=su.wikipedia.org&utm_campaign=index&utm_content=original"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallback) {
+                    img.dataset.fallback = '1';
+                    img.src = '/favicon.svg';
+                  }
+                }}
                 alt="Indomaret Logo"
                 className="h-6 sm:h-7 w-auto object-contain"
                 referrerPolicy="no-referrer"

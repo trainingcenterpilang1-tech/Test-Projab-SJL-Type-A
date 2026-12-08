@@ -17,10 +17,10 @@ export const DEFAULT_GFORM_VIEW_URL =
 export const DEFAULT_GFORM_RESPONSE_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSfzDkuspFeo7AeQmTmrQbhk3Mpd6mP0Wtg3m119qL8z72QT9A/formResponse';
 
-const GFORM_STORAGE_KEY = 'stm_custom_gform_url';
-const GFORM_SCHEMA_STORAGE_KEY = 'stm_custom_gform_schema';
-const SUPABASE_GFORM_KEY = '__CONFIG_GFORM__';
-const SUPABASE_GFORM_SCHEMA_KEY = '__CONFIG_GFORM_SCHEMA__';
+const GFORM_STORAGE_KEY = 'projap_sjl_custom_gform_url';
+const GFORM_SCHEMA_STORAGE_KEY = 'projap_sjl_custom_gform_schema';
+const SUPABASE_GFORM_KEY = '__PROJAP_SJL_CONFIG_GFORM__';
+const SUPABASE_GFORM_SCHEMA_KEY = '__PROJAP_SJL_CONFIG_GFORM_SCHEMA__';
 
 // Mapping of questions and participant info to legacy Google Form entry IDs (fallback)
 export const GFORM_ENTRY_IDS = {
@@ -286,7 +286,7 @@ export async function fetchServerGFormConfig(): Promise<{
   let fetchedUrl: string | null = null;
   let fetchedSchema: GFormSchema | null = null;
 
-  // 1. Primary: Query Supabase Cloud Database rows (__CONFIG_GFORM__ and __CONFIG_GFORM_SCHEMA__)
+  // 1. Primary: Query Supabase Cloud Database rows (__PROJAP_SJL_CONFIG_GFORM__ and __PROJAP_SJL_CONFIG_GFORM_SCHEMA__)
   try {
     const supabaseUrl = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?select=nip,nama&nip=in.(${SUPABASE_GFORM_KEY},${SUPABASE_GFORM_SCHEMA_KEY})`;
     const res = await fetch(supabaseUrl, {

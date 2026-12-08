@@ -13,9 +13,9 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '10mb' }));
 
-const RESULTS_BACKUP_FILE = path.resolve('/tmp', 'cbt_exam_results_backup.json');
+const RESULTS_BACKUP_FILE = path.resolve('/tmp', 'projap_sjl_exam_results_backup.json');
 
-const CONFIG_FILE = path.resolve('/tmp', 'cbt_server_config.json');
+const CONFIG_FILE = path.resolve('/tmp', 'projap_sjl_server_config.json');
 
 interface ExamConfig {
   durasiMenit: number;
@@ -37,13 +37,13 @@ interface ServerConfig {
   examConfig?: ExamConfig;
 }
 
-const DEFAULT_SPREADSHEET_ID = '1Rxb_sZGIgmUFhLhMVG65I-qpdi-v1tpj_c2tAZHsKiQ';
-const DEFAULT_SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1Rxb_sZGIgmUFhLhMVG65I-qpdi-v1tpj_c2tAZHsKiQ/edit?gid=537994683#gid=537994683';
-const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzmif0OC750DvnqekRcCSJ1JLNCmu--5Pe-pSaig78OL9oOPaFPxB9Cek45GyB8Mfx4/exec';
+const DEFAULT_SPREADSHEET_ID = '1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA';
+const DEFAULT_SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA/edit?gid=2084422778#gid=2084422778';
+const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxPkHb5aMl0wdldK5kItqWK9Vb4yWT3U7XCHf99i5ZGdjVbbQ7pHruHH1toIIrR7HD8Kw/exec';
 const DEFAULT_GFORM_VIEW_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfzDkuspFeo7AeQmTmrQbhk3Mpd6mP0Wtg3m119qL8z72QT9A/viewform';
 const DATA_PESERTA_SPREADSHEET_ID = '1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA';
 const DATA_PESERTA_SHEET_NAME = 'Data_Peserta';
-const PINTAR_BACKUP_FILE = path.resolve('/tmp', 'cbt_pintar_credentials_backup.json');
+const PINTAR_BACKUP_FILE = path.resolve('/tmp', 'projap_sjl_pintar_credentials_backup.json');
 
 const DEFAULT_EXAM_CONFIG: ExamConfig = {
   durasiMenit: 20,
@@ -60,12 +60,10 @@ function readServerConfig(): ServerConfig {
     if (fs.existsSync(CONFIG_FILE)) {
       const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
       const parsed = JSON.parse(raw);
-      const isOldId = parsed.spreadsheetId === '14VuRQes6D3uQuMFkmf9kpruoUKuSGq1T9kAMtN9F7qc';
-      const isOldScript = parsed.appsScriptUrl?.includes('AKfycbx9-Oz1aIflQQ3JyHA93Kwprdpym5i7v2w5h4Ik2urNCoYPXo8Y8Lzwy9ws5OV4bNMI');
       return {
-        appsScriptUrl: (isOldScript || !parsed.appsScriptUrl) ? DEFAULT_APPS_SCRIPT_URL : parsed.appsScriptUrl,
-        spreadsheetId: (isOldId || !parsed.spreadsheetId) ? DEFAULT_SPREADSHEET_ID : parsed.spreadsheetId,
-        spreadsheetUrl: (isOldId || !parsed.spreadsheetUrl) ? DEFAULT_SPREADSHEET_URL : parsed.spreadsheetUrl,
+        appsScriptUrl: DEFAULT_APPS_SCRIPT_URL,
+        spreadsheetId: DEFAULT_SPREADSHEET_ID,
+        spreadsheetUrl: DEFAULT_SPREADSHEET_URL,
         gformUrl: typeof parsed.gformUrl === 'string' && parsed.gformUrl.trim().startsWith('http') ? parsed.gformUrl.trim() : DEFAULT_GFORM_VIEW_URL,
         gformSchema: parsed.gformSchema && typeof parsed.gformSchema === 'object' ? parsed.gformSchema : undefined,
         googleAuthToken: parsed.googleAuthToken || undefined,
@@ -138,10 +136,51 @@ async function inspectGFormUrlOnServer(targetUrl: string): Promise<GFormSchema |
 const PERMANENT_SUPABASE_URL = 'https://dzsxnkcuzioydvsmqwcn.supabase.co';
 const PERMANENT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6c3hua2N1emlveWR2c21xd2NuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNjc3NDYsImV4cCI6MjEwNjY0Mzc0Nn0.ck4rpDWVzK-Pxe_c6LD8aKIbS0-kCTMRbHOVL-CQKoY';
 
-// Automatically sync persistent exam & GForm config from Supabase Cloud Database on server startup
+const SUPABASE_KEY_EXAM = '__PROJAP_SJL_CONFIG_EXAM__';
+const SUPABASE_KEY_GFORM = '__PROJAP_SJL_CONFIG_GFORM__';
+const SUPABASE_KEY_GFORM_SCHEMA = '__PROJAP_SJL_CONFIG_GFORM_SCHEMA__';
+
+async function upsertSupabaseConfigRow(nipKey: string, valueStr: string): Promise<void> {
+  try {
+    const patchRes = await fetch(
+      `${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.${encodeURIComponent(nipKey)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': PERMANENT_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({ nama: valueStr }),
+      }
+    );
+    const patchData = patchRes.ok ? await patchRes.json().catch(() => []) : [];
+    if (!Array.isArray(patchData) || patchData.length === 0) {
+      await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta`, {
+        method: 'POST',
+        headers: {
+          'apikey': PERMANENT_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nip: nipKey,
+          nama: valueStr,
+          jenis_training: 'CONFIG',
+          departemen: 'SYSTEM',
+        }),
+      });
+    }
+  } catch (err) {
+    console.warn(`[Server] Supabase upsert error (${nipKey}):`, err);
+  }
+}
+
+// Automatically sync isolated Projap SJL exam & GForm config on server startup
 async function syncConfigFromSupabase() {
   try {
-    const res = await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?select=nip,nama&nip=in.(__CONFIG_EXAM__,__CONFIG_GFORM__,__CONFIG_GFORM_SCHEMA__,__CONFIG_SPREADSHEET__)`, {
+    const res = await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?select=nip,nama&nip=in.(${SUPABASE_KEY_EXAM},${SUPABASE_KEY_GFORM},${SUPABASE_KEY_GFORM_SCHEMA})`, {
       headers: {
         'apikey': PERMANENT_SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
@@ -154,40 +193,20 @@ async function syncConfigFromSupabase() {
         let liveGFormSchema: GFormSchema | null = null;
 
         for (const row of data) {
-          if (row?.nip === '__CONFIG_EXAM__' && row?.nama) {
+          if (row?.nip === SUPABASE_KEY_EXAM && row?.nama) {
             try {
               const parsed = JSON.parse(row.nama);
               if (parsed && typeof parsed === 'object') {
                 saveServerConfig({ examConfig: { ...DEFAULT_EXAM_CONFIG, ...parsed } });
-                console.log('[Server] Successfully synchronized live exam config from Supabase Cloud Database:', parsed);
+                console.log('[Server] Successfully synchronized isolated Projap SJL exam config:', parsed);
               }
             } catch {}
-          } else if (row?.nip === '__CONFIG_SPREADSHEET__' && row?.nama) {
-            try {
-              const parsed = JSON.parse(row.nama);
-              if (parsed && typeof parsed === 'object') {
-                const updates: Partial<ServerConfig> = {};
-                if (typeof parsed.spreadsheetId === 'string' && parsed.spreadsheetId.trim()) {
-                  updates.spreadsheetId = parsed.spreadsheetId.trim();
-                }
-                if (typeof parsed.spreadsheetUrl === 'string' && parsed.spreadsheetUrl.trim()) {
-                  updates.spreadsheetUrl = parsed.spreadsheetUrl.trim();
-                }
-                if (typeof parsed.appsScriptUrl === 'string' && parsed.appsScriptUrl.trim()) {
-                  updates.appsScriptUrl = parsed.appsScriptUrl.trim();
-                }
-                if (Object.keys(updates).length > 0) {
-                  saveServerConfig(updates);
-                  console.log('[Server] Successfully synchronized live spreadsheet config from Supabase Cloud Database:', updates.spreadsheetId);
-                }
-              }
-            } catch {}
-          } else if (row?.nip === '__CONFIG_GFORM__' && typeof row?.nama === 'string' && row.nama.trim().startsWith('http')) {
+          } else if (row?.nip === SUPABASE_KEY_GFORM && typeof row?.nama === 'string' && row.nama.trim().startsWith('http')) {
             const trimmedUrl = row.nama.trim();
             liveGFormUrl = trimmedUrl;
             saveServerConfig({ gformUrl: trimmedUrl });
-            console.log('[Server] Successfully synchronized live GForm URL from Supabase Cloud Database:', trimmedUrl);
-          } else if (row?.nip === '__CONFIG_GFORM_SCHEMA__' && typeof row?.nama === 'string') {
+            console.log('[Server] Successfully synchronized isolated Projap SJL GForm URL:', trimmedUrl);
+          } else if (row?.nip === SUPABASE_KEY_GFORM_SCHEMA && typeof row?.nama === 'string') {
             try {
               const parsedSchema = JSON.parse(row.nama) as GFormSchema;
               if (parsedSchema && typeof parsedSchema === 'object' && parsedSchema.questions) {
@@ -215,16 +234,7 @@ async function syncConfigFromSupabase() {
 }
 syncConfigFromSupabase();
 
-function resolveScriptUrl(url?: string): string {
-  if (url && typeof url === 'string' && url.trim().startsWith('https://script.google.com/')) {
-    if (url.includes('AKfycbY06qqZDQZveqy2g095bUCAQsmieMuloWMp6GtmPs5qfAF_caeL3ELaZVbpXzucBFncw')) {
-      return DEFAULT_APPS_SCRIPT_URL;
-    }
-    return url.trim();
-  }
-  if (serverConfig.appsScriptUrl && serverConfig.appsScriptUrl.startsWith('https://script.google.com/')) {
-    return serverConfig.appsScriptUrl.trim();
-  }
+function resolveScriptUrl(_url?: string): string {
   return DEFAULT_APPS_SCRIPT_URL;
 }
 
@@ -389,16 +399,8 @@ app.post('/api/exam/config', (req: Request, res: Response) => {
 
   saveServerConfig({ examConfig: updatedConfig });
 
-  // Also push to Supabase Cloud Database row (__CONFIG_EXAM__)
-  fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.__CONFIG_EXAM__`, {
-    method: 'PATCH',
-    headers: {
-      'apikey': PERMANENT_SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ nama: JSON.stringify(updatedConfig) }),
-  }).catch(() => {});
+  // Persist to isolated Projap SJL cloud config key (__PROJAP_SJL_CONFIG_EXAM__)
+  upsertSupabaseConfigRow(SUPABASE_KEY_EXAM, JSON.stringify(updatedConfig));
 
   return res.json({
     success: true,
@@ -452,26 +454,10 @@ app.post('/api/gform/config', async (req: Request, res: Response) => {
     ...(resolvedSchema ? { gformSchema: resolvedSchema } : {}),
   });
 
-  fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.__CONFIG_GFORM__`, {
-    method: 'PATCH',
-    headers: {
-      'apikey': PERMANENT_SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ nama: cleanUrl }),
-  }).catch(() => {});
+  upsertSupabaseConfigRow(SUPABASE_KEY_GFORM, cleanUrl);
 
   if (resolvedSchema) {
-    fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.__CONFIG_GFORM_SCHEMA__`, {
-      method: 'PATCH',
-      headers: {
-        'apikey': PERMANENT_SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ nama: JSON.stringify(resolvedSchema) }),
-    }).catch(() => {});
+    upsertSupabaseConfigRow(SUPABASE_KEY_GFORM_SCHEMA, JSON.stringify(resolvedSchema));
   }
 
   return res.json({
@@ -482,69 +468,21 @@ app.post('/api/gform/config', async (req: Request, res: Response) => {
   });
 });
 
-// API: Save Server Spreadsheet Config (Synchronizes across all devices/participants)
-app.post('/api/sheets/config', async (req: Request, res: Response) => {
-  const { appsScriptUrl, spreadsheetId, spreadsheetUrl } = req.body;
-  const updates: Partial<ServerConfig> = {};
-  if (typeof appsScriptUrl === 'string') {
-    updates.appsScriptUrl = appsScriptUrl.trim();
-  }
-  if (typeof spreadsheetId === 'string' && spreadsheetId.trim()) {
-    updates.spreadsheetId = spreadsheetId.trim();
-  }
-  if (typeof spreadsheetUrl === 'string' && spreadsheetUrl.trim()) {
-    updates.spreadsheetUrl = spreadsheetUrl.trim();
-  }
-  saveServerConfig(updates);
-
-  try {
-    const cloudPayload = JSON.stringify({
-      spreadsheetId: serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID,
-      spreadsheetUrl: serverConfig.spreadsheetUrl || DEFAULT_SPREADSHEET_URL,
-      appsScriptUrl: serverConfig.appsScriptUrl || DEFAULT_APPS_SCRIPT_URL,
-      updatedAt: Date.now(),
-    });
-    const patchRes = await fetch(
-      `${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.__CONFIG_SPREADSHEET__`,
-      {
-        method: 'PATCH',
-        headers: {
-          'apikey': PERMANENT_SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation',
-        },
-        body: JSON.stringify({ nama: cloudPayload }),
-      }
-    );
-    const patchData = patchRes.ok ? await patchRes.json().catch(() => []) : [];
-    if (!Array.isArray(patchData) || patchData.length === 0) {
-      await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta`, {
-        method: 'POST',
-        headers: {
-          'apikey': PERMANENT_SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          nip: '__CONFIG_SPREADSHEET__',
-          nama: cloudPayload,
-          jenis_training: 'CONFIG',
-          departemen: 'SYSTEM',
-        }),
-      });
-    }
-  } catch (err) {
-    console.warn('[Server] Error syncing spreadsheet config to Supabase:', err);
-  }
+// API: Save Server Spreadsheet Config (Locked permanently to Projap SJL Spreadsheet & Apps Script)
+app.post('/api/sheets/config', async (_req: Request, res: Response) => {
+  saveServerConfig({
+    appsScriptUrl: DEFAULT_APPS_SCRIPT_URL,
+    spreadsheetId: DEFAULT_SPREADSHEET_ID,
+    spreadsheetUrl: DEFAULT_SPREADSHEET_URL,
+  });
 
   return res.json({
     success: true,
-    message: 'Konfigurasi Google Spreadsheet berhasil diperbarui di server dan berlaku untuk semua peserta!',
+    message: 'Konfigurasi Google Spreadsheet & Apps Script dikunci permanen untuk Test Projap SJL.',
     config: {
-      appsScriptUrl: serverConfig.appsScriptUrl,
-      spreadsheetId: serverConfig.spreadsheetId,
-      spreadsheetUrl: serverConfig.spreadsheetUrl,
+      appsScriptUrl: DEFAULT_APPS_SCRIPT_URL,
+      spreadsheetId: DEFAULT_SPREADSHEET_ID,
+      spreadsheetUrl: DEFAULT_SPREADSHEET_URL,
     },
   });
 });
@@ -565,33 +503,12 @@ app.get('/api/sheets/results', (req: Request, res: Response) => {
   res.json({ success: true, count: list.length, results: list });
 });
 
-// API: Permanent Supabase Data_Peserta proxy (retrieves NIP and Nama for login)
-
-app.get('/api/supabase/peserta', async (req: Request, res: Response) => {
-  try {
-    const response = await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?select=nip,nama&order=nip.asc`, {
-      headers: {
-        'apikey': PERMANENT_SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-    });
-    if (response.ok) {
-      const data = await response.json();
-      const filtered = Array.isArray(data)
-        ? data.filter((item: any) => {
-            if (!item) return false;
-            const nip = String(item.nip || '').trim();
-            const nama = String(item.nama || '').trim();
-            return nip && nama && !nip.startsWith('__') && nip.toLowerCase() !== 'nip';
-          })
-        : [];
-      return res.json({ success: true, count: filtered.length, data: filtered });
-    }
-    return res.status(response.status).json({ success: false, message: 'Gagal mengambil data dari Supabase' });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
+// Disabled legacy Supabase participant endpoint: participant data is read strictly from permanent Google Sheet Data_Peserta
+app.get('/api/supabase/peserta', (_req: Request, res: Response) => {
+  return res.status(410).json({
+    success: false,
+    message: 'Data peserta hanya dibaca langsung dari Google Spreadsheet resmi Test Projap SJL.',
+  });
 });
 
 // API: Fetch Data_Peserta directly from Google Sheet (1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA)
@@ -855,13 +772,9 @@ app.post('/api/sheets/peserta/update-pintar', async (req: Request, res: Response
 });
 
 // API: Test Google Apps Script Web App Connection
-app.post('/api/sheets/test', async (req: Request, res: Response) => {
-  const { scriptUrl, spreadsheetId } = req.body;
-  const targetScriptUrl = resolveScriptUrl(scriptUrl);
-  const targetSpreadsheetId =
-    typeof spreadsheetId === 'string' && spreadsheetId.trim()
-      ? spreadsheetId.trim()
-      : serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID;
+app.post('/api/sheets/test', async (_req: Request, res: Response) => {
+  const targetScriptUrl = DEFAULT_APPS_SCRIPT_URL;
+  const targetSpreadsheetId = DEFAULT_SPREADSHEET_ID;
 
   if (!targetScriptUrl) {
     return res.status(400).json({
@@ -1145,10 +1058,7 @@ app.post('/api/sheets/submit', async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, message: 'Data hasil ujian tidak lengkap (NIK kosong).' });
   }
 
-  const targetSpreadsheetId =
-    typeof spreadsheetId === 'string' && spreadsheetId.trim()
-      ? spreadsheetId.trim()
-      : serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID;
+  const targetSpreadsheetId = DEFAULT_SPREADSHEET_ID;
 
   // 1. Always save in server disk backup immediately so no data is ever lost
   const current = readServerResults();
@@ -1160,7 +1070,7 @@ app.post('/api/sheets/submit', async (req: Request, res: Response) => {
   let deliveryMethod = 'backup_only';
   let deliveryError = '';
 
-  const targetScriptUrl = resolveScriptUrl(scriptUrl);
+  const targetScriptUrl = DEFAULT_APPS_SCRIPT_URL;
 
   // 2. Try Apps Script Web App (Primary & reliable across all devices)
   if (targetScriptUrl) {
@@ -1196,8 +1106,6 @@ app.post('/api/sheets/submit', async (req: Request, res: Response) => {
           const returnedId = typeof json.spreadsheetId === 'string' ? json.spreadsheetId.trim() : '';
           if (returnedId && returnedId !== targetSpreadsheetId) {
             deliveryError = `Apps Script menulis ke spreadsheet lain (${json.spreadsheet || returnedId}), bukan ${targetSpreadsheetId}.`;
-          } else if (!returnedId && targetSpreadsheetId !== DEFAULT_SPREADSHEET_ID && json.spreadsheet === 'Projap SJL Type A') {
-            deliveryError = 'Apps Script masih versi lama (menulis ke spreadsheet lama). Perbarui kode Apps Script di menu Admin > Status Google Spreadsheet.';
           } else {
             deliveredToSheet = true;
             deliveryMethod = 'apps_script';
@@ -1249,11 +1157,7 @@ app.post('/api/sheets/submit', async (req: Request, res: Response) => {
 
 // API: Clear All Exam Results (Reset Nilai)
 app.post('/api/sheets/clear', async (req: Request, res: Response) => {
-  const { scriptUrl, spreadsheetId } = req.body;
-  const targetSpreadsheetId =
-    typeof spreadsheetId === 'string' && spreadsheetId.trim()
-      ? spreadsheetId.trim()
-      : serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID;
+  const targetSpreadsheetId = DEFAULT_SPREADSHEET_ID;
 
   // 1. Clear server disk backup
   saveServerResults([]);
@@ -1261,8 +1165,8 @@ app.post('/api/sheets/clear', async (req: Request, res: Response) => {
   // 2. Clear Google Spreadsheet via Apps Script Web App if available
   let sheetCleared = false;
   let clearError = '';
-  const targetScriptUrl = resolveScriptUrl(scriptUrl);
-  const nipsToClear: string[] = Array.isArray(req.body.nips) ? req.body.nips.map((n: any) => String(n).trim()) : [];
+  const targetScriptUrl = DEFAULT_APPS_SCRIPT_URL;
+  const nipsToClear: string[] = Array.isArray(req.body?.nips) ? req.body.nips.map((n: any) => String(n).trim()) : [];
 
   if (targetScriptUrl) {
     try {
@@ -1378,13 +1282,9 @@ app.post('/api/sheets/clear', async (req: Request, res: Response) => {
 });
 
 // API: Initialize or Update Hasil_Jawaban Headers (A1:AS1 - Soal 1 s/d 30+)
-app.post('/api/sheets/init-header', async (req: Request, res: Response) => {
-  const { scriptUrl, spreadsheetId } = req.body;
-  const targetScriptUrl = resolveScriptUrl(scriptUrl);
-  const targetSpreadsheetId =
-    typeof spreadsheetId === 'string' && spreadsheetId.trim()
-      ? spreadsheetId.trim()
-      : serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID;
+app.post('/api/sheets/init-header', async (_req: Request, res: Response) => {
+  const targetScriptUrl = DEFAULT_APPS_SCRIPT_URL;
+  const targetSpreadsheetId = DEFAULT_SPREADSHEET_ID;
 
   if (!targetScriptUrl) {
     return res.status(400).json({ success: false, message: 'URL Apps Script belum disetel di server.' });
@@ -1427,12 +1327,9 @@ app.post('/api/sheets/bulk-submit', async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, message: 'Tidak ada data nilai ujian untuk dikirim.' });
   }
 
-  const targetSpreadsheetId =
-    typeof spreadsheetId === 'string' && spreadsheetId.trim()
-      ? spreadsheetId.trim()
-      : serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID;
+  const targetSpreadsheetId = DEFAULT_SPREADSHEET_ID;
 
-  const targetScriptUrl = resolveScriptUrl(scriptUrl);
+  const targetScriptUrl = DEFAULT_APPS_SCRIPT_URL;
   let bulkError = '';
 
   // 1. Try Apps Script bulk submit
@@ -1467,8 +1364,6 @@ app.post('/api/sheets/bulk-submit', async (req: Request, res: Response) => {
           const returnedId = typeof json.spreadsheetId === 'string' ? json.spreadsheetId.trim() : '';
           if (returnedId && returnedId !== targetSpreadsheetId) {
             bulkError = `Apps Script menulis ke spreadsheet lain (${json.spreadsheet || returnedId}), bukan ${targetSpreadsheetId}.`;
-          } else if (!returnedId && targetSpreadsheetId !== DEFAULT_SPREADSHEET_ID) {
-            bulkError = 'Apps Script masih versi lama. Perbarui kode Apps Script di menu Admin > Status Google Spreadsheet.';
           } else {
             return res.json({
               success: true,

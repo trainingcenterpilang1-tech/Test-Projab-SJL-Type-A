@@ -65,7 +65,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Provit toko',
     kunciJawaban: 'D',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 2,
@@ -76,7 +76,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Indikator yang digunakan agar tidak mendapatkan SP',
     kunciJawaban: 'A',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 3,
@@ -87,7 +87,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Acuan yang digunakan agar tidak mendapatkan SP',
     kunciJawaban: 'B',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 4,
@@ -98,7 +98,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Sales Paling Murah',
     kunciJawaban: 'D',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 5,
@@ -109,7 +109,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Jika toko belum dilakukan SO, insentif tetap diberikan',
     kunciJawaban: 'B',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 6,
@@ -120,7 +120,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Gross Margin',
     kunciJawaban: 'D',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 7,
@@ -131,7 +131,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Store Junior Leader',
     kunciJawaban: 'A',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 8,
@@ -142,7 +142,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: '100% < Ach ≤ 150% Pencapaian KPI sesuai target dengan hasil yang baik',
     kunciJawaban: 'A',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 9,
@@ -153,7 +153,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: '≥ 170 Pencapaian KPI melebihi target secara signifikan',
     kunciJawaban: 'C',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 10,
@@ -164,7 +164,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: '95% <  Ach ≤ 100% Pencapaian KPI mendekati target dengan perbaikan yang dibutuhkan',
     kunciJawaban: 'A',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 11,
@@ -175,7 +175,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Tidak mendapatkan SP',
     kunciJawaban: 'D',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 12,
@@ -186,7 +186,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Standar pelayanan toko',
     kunciJawaban: 'C',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 13,
@@ -197,7 +197,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'KPI dirancang untuk mengukur NKL, tanpa mendorong perbaikan berkelanjutan, dan memastikan pencapaian target perusahaan secara optimal',
     kunciJawaban: 'A',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 14,
@@ -208,7 +208,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'EXCELLENT',
     kunciJawaban: 'C',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
   {
     id: 15,
@@ -219,7 +219,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     pilihanD: 'Semua benar',
     kunciJawaban: 'D',
     bobot: 10,
-    kategori: 'Training CSCI',
+    kategori: 'Training Projap SJL',
   },
 ];
 
