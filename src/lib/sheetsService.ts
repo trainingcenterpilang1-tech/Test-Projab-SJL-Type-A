@@ -196,7 +196,91 @@ export const isCustomSpreadsheetConfigured = (): boolean => {
   }
 };
 
-export const saveCustomSpreadsheet = (idOrUrl: string): { success: boolean; id: string; url: string; message: string } => {
+async function saveSpreadsheetConfigToCloud(partial: {
+  spreadsheetId?: string;
+  spreadsheetUrl?: string;
+  appsScriptUrl?: string;
+}): Promise<boolean> {
+  const payload = {
+    spreadsheetId: partial.spreadsheetId ?? getSpreadsheetId(),
+    spreadsheetUrl: partial.spreadsheetUrl ?? getSpreadsheetUrl(),
+    appsScriptUrl: partial.appsScriptUrl ?? getAppsScriptUrl(),
+    updatedAt: Date.now(),
+  };
+  const jsonString = JSON.stringify(payload);
+  let savedToCloud = false;
+
+  try {
+    const patchRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?nip=eq.__CONFIG_SPREADSHEET__`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({ nama: jsonString }),
+      }
+    );
+
+    if (patchRes.ok) {
+      const patchData = await patchRes.json().catch(() => []);
+      if (Array.isArray(patchData) && patchData.length > 0) {
+        savedToCloud = true;
+      }
+    }
+
+    if (!savedToCloud) {
+      const postRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({
+          nip: '__CONFIG_SPREADSHEET__',
+          nama: jsonString,
+          jenis_training: 'CONFIG',
+          departemen: 'SYSTEM',
+        }),
+      });
+      if (postRes.ok) {
+        savedToCloud = true;
+      }
+    }
+  } catch (err) {
+    console.warn('[SpreadsheetConfig] Error saving to Supabase:', err);
+  }
+
+  // Secondary: also sync to Express server API when running locally
+  try {
+    await fetch('/api/sheets/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        spreadsheetId: payload.spreadsheetId,
+        spreadsheetUrl: payload.spreadsheetUrl,
+        appsScriptUrl: payload.appsScriptUrl,
+      }),
+    });
+  } catch {
+    // Ignore on static hosting / Vercel
+  }
+
+  return savedToCloud;
+}
+
+export const saveCustomSpreadsheet = (idOrUrl: string): {
+  success: boolean;
+  id: string;
+  url: string;
+  message: string;
+  cloudPromise?: Promise<boolean>;
+} => {
   try {
     const extractedId = extractSpreadsheetId(idOrUrl);
     if (!extractedId || extractedId.length < 15) {
@@ -212,21 +296,21 @@ export const saveCustomSpreadsheet = (idOrUrl: string): { success: boolean; id: 
     localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, extractedId);
     localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, url);
 
-    // Sync active spreadsheetId to server so all devices & submissions target the same spreadsheet
-    fetch('/api/sheets/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spreadsheetId: extractedId, spreadsheetUrl: url }),
-    }).catch(() => {});
-
     // Clear caches so fresh data will be fetched from new spreadsheet
     clearAllSheetCaches();
+
+    // Sync active spreadsheetId & URL to Supabase Cloud Database so all devices & Vercel deployments target the same spreadsheet
+    const cloudPromise = saveSpreadsheetConfigToCloud({
+      spreadsheetId: extractedId,
+      spreadsheetUrl: url,
+    });
 
     return {
       success: true,
       id: extractedId,
       url,
       message: 'Spreadsheet baru berhasil disimpan dan diterapkan!',
+      cloudPromise,
     };
   } catch (e: any) {
     return {
@@ -238,18 +322,18 @@ export const saveCustomSpreadsheet = (idOrUrl: string): { success: boolean; id: 
   }
 };
 
-export const resetCustomSpreadsheet = (): void => {
+export const resetCustomSpreadsheet = (): Promise<boolean> => {
   try {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-    fetch('/api/sheets/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spreadsheetId: SPREADSHEET_ID, spreadsheetUrl: SPREADSHEET_URL }),
-    }).catch(() => {});
     clearAllSheetCaches();
+    return saveSpreadsheetConfigToCloud({
+      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetUrl: SPREADSHEET_URL,
+    });
   } catch (e) {
     console.warn('Error resetting spreadsheet config:', e);
+    return Promise.resolve(false);
   }
 };
 
@@ -450,46 +534,117 @@ export const getAppsScriptUrl = (): string => {
   return PERMANENT_APPS_SCRIPT_URL || '';
 };
 
-export const syncServerSpreadsheetConfig = async (): Promise<void> => {
-  try {
-    const res = await fetch('/api/sheets/config');
-    if (res.ok) {
-      const data = await res.json();
-      if (data.appsScriptUrl && typeof data.appsScriptUrl === 'string' && data.appsScriptUrl.trim()) {
-        const current = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
-        if (!current || current !== data.appsScriptUrl.trim()) {
-          localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, data.appsScriptUrl.trim());
+export const syncServerSpreadsheetConfig = async (): Promise<boolean> => {
+  let changed = false;
+
+  const applyRemoteConfig = (remoteId?: string, remoteUrl?: string, remoteScript?: string) => {
+    if (remoteScript && typeof remoteScript === 'string' && remoteScript.trim().startsWith('https://script.google.com/')) {
+      const cleanScript = remoteScript.trim();
+      const currentScript = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
+      if (!currentScript || currentScript !== cleanScript) {
+        localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, cleanScript);
+      }
+    }
+
+    if (remoteId && typeof remoteId === 'string' && remoteId.trim()) {
+      const cleanId = remoteId.trim();
+      const currentEffectiveId = getSpreadsheetId();
+      const cleanUrl =
+        remoteUrl && typeof remoteUrl === 'string' && remoteUrl.trim()
+          ? remoteUrl.trim()
+          : (cleanId === SPREADSHEET_ID ? SPREADSHEET_URL : `https://docs.google.com/spreadsheets/d/${cleanId}/edit`);
+
+      if (cleanId !== currentEffectiveId) {
+        if (cleanId === SPREADSHEET_ID) {
+          localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
+          localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+        } else {
+          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, cleanId);
+          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, cleanUrl);
+        }
+        clearAllSheetCaches();
+        changed = true;
+      } else if (cleanId !== SPREADSHEET_ID) {
+        const currentUrl = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL);
+        if (currentUrl !== cleanUrl) {
+          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, cleanUrl);
         }
       }
-      if (data.spreadsheetId && typeof data.spreadsheetId === 'string' && data.spreadsheetId.trim()) {
-        const serverId = data.spreadsheetId.trim();
-        const localId = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
-        // Only adopt server spreadsheetId if server has a custom one, or if local has none
-        if (serverId !== SPREADSHEET_ID && !localId) {
-          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, serverId);
-          if (data.spreadsheetUrl && typeof data.spreadsheetUrl === 'string') {
-            localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, data.spreadsheetUrl.trim());
+    }
+  };
+
+  // 1. Primary: Read active Spreadsheet & Apps Script config directly from Supabase Cloud Database
+  // Works identically on Vercel, different devices, incognito, and different accounts
+  try {
+    const supabaseUrl = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE_DATA_PESERTA}?select=nama&nip=eq.__CONFIG_SPREADSHEET__`;
+    const cloudRes = await fetch(supabaseUrl, {
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Accept': 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    if (cloudRes.ok) {
+      const rows = await cloudRes.json();
+      if (Array.isArray(rows) && rows.length > 0 && rows[0]?.nama) {
+        try {
+          const parsed = JSON.parse(rows[0].nama);
+          if (parsed && typeof parsed === 'object') {
+            applyRemoteConfig(parsed.spreadsheetId, parsed.spreadsheetUrl, parsed.appsScriptUrl);
+            return changed;
           }
+        } catch (e) {
+          console.warn('[SpreadsheetConfig] Failed to parse Supabase spreadsheet config JSON:', e);
+        }
+      } else if (Array.isArray(rows) && rows.length === 0) {
+        // Cloud row doesn't exist yet: check local Express or existing custom localStorage to bootstrap Cloud
+        const localCustomId = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
+        const localCustomUrl = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL);
+        const localScript = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
+        if ((localCustomId && localCustomId.trim() !== SPREADSHEET_ID) || (localScript && localScript.trim() !== PERMANENT_APPS_SCRIPT_URL)) {
+          await saveSpreadsheetConfigToCloud({
+            spreadsheetId: localCustomId?.trim() || SPREADSHEET_ID,
+            spreadsheetUrl: localCustomUrl?.trim() || SPREADSHEET_URL,
+            appsScriptUrl: localScript?.trim() || PERMANENT_APPS_SCRIPT_URL,
+          });
+          return changed;
         }
       }
     }
   } catch {
-    // Ignore offline / server startup
+    // Fall through to local server check
   }
+
+  // 2. Secondary: Fallback to local Express /api/sheets/config if available
+  try {
+    const res = await fetch('/api/sheets/config', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      const serverId = typeof data.spreadsheetId === 'string' ? data.spreadsheetId.trim() : '';
+      const serverScript = typeof data.appsScriptUrl === 'string' ? data.appsScriptUrl.trim() : '';
+      if ((serverId && serverId !== SPREADSHEET_ID) || serverScript) {
+        applyRemoteConfig(serverId || undefined, data.spreadsheetUrl, serverScript);
+      }
+    }
+  } catch {
+    // Ignore offline / static hosting 404
+  }
+
+  return changed;
 };
 
-export const saveAppsScriptUrl = (url: string) => {
+export const saveAppsScriptUrl = (url: string): Promise<boolean> => {
   try {
     const clean = url.trim();
     localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, clean);
-    // Sync with server immediately so all participants on mobile phones use this URL!
-    fetch('/api/sheets/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appsScriptUrl: clean }),
-    }).catch(() => {});
+    // Sync with Cloud Database & server immediately so all participants on mobile phones use this URL!
+    return saveSpreadsheetConfigToCloud({ appsScriptUrl: clean });
   } catch (e) {
     console.warn('Error saving Apps Script URL:', e);
+    return Promise.resolve(false);
   }
 };
 

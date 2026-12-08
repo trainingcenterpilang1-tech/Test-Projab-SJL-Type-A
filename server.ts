@@ -141,7 +141,7 @@ const PERMANENT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3
 // Automatically sync persistent exam & GForm config from Supabase Cloud Database on server startup
 async function syncConfigFromSupabase() {
   try {
-    const res = await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?select=nip,nama&nip=in.(__CONFIG_EXAM__,__CONFIG_GFORM__,__CONFIG_GFORM_SCHEMA__)`, {
+    const res = await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?select=nip,nama&nip=in.(__CONFIG_EXAM__,__CONFIG_GFORM__,__CONFIG_GFORM_SCHEMA__,__CONFIG_SPREADSHEET__)`, {
       headers: {
         'apikey': PERMANENT_SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
@@ -160,6 +160,26 @@ async function syncConfigFromSupabase() {
               if (parsed && typeof parsed === 'object') {
                 saveServerConfig({ examConfig: { ...DEFAULT_EXAM_CONFIG, ...parsed } });
                 console.log('[Server] Successfully synchronized live exam config from Supabase Cloud Database:', parsed);
+              }
+            } catch {}
+          } else if (row?.nip === '__CONFIG_SPREADSHEET__' && row?.nama) {
+            try {
+              const parsed = JSON.parse(row.nama);
+              if (parsed && typeof parsed === 'object') {
+                const updates: Partial<ServerConfig> = {};
+                if (typeof parsed.spreadsheetId === 'string' && parsed.spreadsheetId.trim()) {
+                  updates.spreadsheetId = parsed.spreadsheetId.trim();
+                }
+                if (typeof parsed.spreadsheetUrl === 'string' && parsed.spreadsheetUrl.trim()) {
+                  updates.spreadsheetUrl = parsed.spreadsheetUrl.trim();
+                }
+                if (typeof parsed.appsScriptUrl === 'string' && parsed.appsScriptUrl.trim()) {
+                  updates.appsScriptUrl = parsed.appsScriptUrl.trim();
+                }
+                if (Object.keys(updates).length > 0) {
+                  saveServerConfig(updates);
+                  console.log('[Server] Successfully synchronized live spreadsheet config from Supabase Cloud Database:', updates.spreadsheetId);
+                }
               }
             } catch {}
           } else if (row?.nip === '__CONFIG_GFORM__' && typeof row?.nama === 'string' && row.nama.trim().startsWith('http')) {
@@ -463,7 +483,7 @@ app.post('/api/gform/config', async (req: Request, res: Response) => {
 });
 
 // API: Save Server Spreadsheet Config (Synchronizes across all devices/participants)
-app.post('/api/sheets/config', (req: Request, res: Response) => {
+app.post('/api/sheets/config', async (req: Request, res: Response) => {
   const { appsScriptUrl, spreadsheetId, spreadsheetUrl } = req.body;
   const updates: Partial<ServerConfig> = {};
   if (typeof appsScriptUrl === 'string') {
@@ -476,6 +496,48 @@ app.post('/api/sheets/config', (req: Request, res: Response) => {
     updates.spreadsheetUrl = spreadsheetUrl.trim();
   }
   saveServerConfig(updates);
+
+  try {
+    const cloudPayload = JSON.stringify({
+      spreadsheetId: serverConfig.spreadsheetId || DEFAULT_SPREADSHEET_ID,
+      spreadsheetUrl: serverConfig.spreadsheetUrl || DEFAULT_SPREADSHEET_URL,
+      appsScriptUrl: serverConfig.appsScriptUrl || DEFAULT_APPS_SCRIPT_URL,
+      updatedAt: Date.now(),
+    });
+    const patchRes = await fetch(
+      `${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta?nip=eq.__CONFIG_SPREADSHEET__`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': PERMANENT_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({ nama: cloudPayload }),
+      }
+    );
+    const patchData = patchRes.ok ? await patchRes.json().catch(() => []) : [];
+    if (!Array.isArray(patchData) || patchData.length === 0) {
+      await fetch(`${PERMANENT_SUPABASE_URL}/rest/v1/Data_Peserta`, {
+        method: 'POST',
+        headers: {
+          'apikey': PERMANENT_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${PERMANENT_SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nip: '__CONFIG_SPREADSHEET__',
+          nama: cloudPayload,
+          jenis_training: 'CONFIG',
+          departemen: 'SYSTEM',
+        }),
+      });
+    }
+  } catch (err) {
+    console.warn('[Server] Error syncing spreadsheet config to Supabase:', err);
+  }
+
   return res.json({
     success: true,
     message: 'Konfigurasi Google Spreadsheet berhasil diperbarui di server dan berlaku untuk semua peserta!',

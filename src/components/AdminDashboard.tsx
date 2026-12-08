@@ -260,6 +260,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   } | null>(null);
   const [isCustomSheet, setIsCustomSheet] = useState<boolean>(isCustomSpreadsheetConfigured());
 
+  React.useEffect(() => {
+    const latestId = getSpreadsheetId();
+    const latestUrl = getSpreadsheetUrl();
+    if (latestId !== currentSpreadsheetId) {
+      setCurrentSpreadsheetId(latestId);
+      setCurrentSpreadsheetUrl(latestUrl);
+      setSpreadsheetInput(latestUrl);
+      setIsCustomSheet(isCustomSpreadsheetConfigured());
+    }
+  }, [syncStatus.lastSynced, currentSpreadsheetId]);
+
   const handleSaveSpreadsheet = async () => {
     if (!spreadsheetInput.trim()) {
       setSpreadsheetFeedback({
@@ -282,13 +293,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setCurrentSpreadsheetUrl(res.url);
     setIsCustomSheet(true);
 
+    // Wait for Cloud Database sync so other devices/Vercel immediately pick up this spreadsheet
+    let cloudSaved = false;
+    if (res.cloudPromise) {
+      try {
+        cloudSaved = await res.cloudPromise;
+      } catch {}
+    }
+
     // Test access to the new spreadsheet
     setIsTestingSpreadsheet(true);
     try {
       const testRes = await testSpreadsheetAccessibility(res.id);
+      const cloudNote = cloudSaved ? ' Tersimpan ke Cloud untuk seluruh perangkat.' : '';
       setSpreadsheetFeedback({
         success: testRes.success,
-        message: `${res.message} ${testRes.message}`,
+        message: `${res.message}${cloudNote} ${testRes.message}`,
         sheetsFound: testRes.sheetsFound,
         missingSheets: testRes.missingSheets,
       });
@@ -305,8 +325,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     onSyncWithSheets();
   };
 
-  const handleResetSpreadsheet = () => {
-    resetCustomSpreadsheet();
+  const handleResetSpreadsheet = async () => {
+    await resetCustomSpreadsheet();
     const defId = getSpreadsheetId();
     const defUrl = getSpreadsheetUrl();
     setCurrentSpreadsheetId(defId);
@@ -315,7 +335,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsCustomSheet(false);
     setSpreadsheetFeedback({
       success: true,
-      message: 'Tautan Google Spreadsheet dikembalikan ke default bawaan sistem.',
+      message: 'Tautan Google Spreadsheet dikembalikan ke default bawaan sistem untuk seluruh perangkat.',
     });
     onSyncWithSheets();
   };
@@ -404,11 +424,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [pushFeedback, setPushFeedback] = useState<{ success: boolean; message: string } | null>(null);
   const [isSettingHeader, setIsSettingHeader] = useState<boolean>(false);
 
-  const handleSaveAppsScriptUrl = () => {
-    saveAppsScriptUrl(appsScriptUrlInput);
+  const handleSaveAppsScriptUrl = async () => {
+    const cloudSaved = await saveAppsScriptUrl(appsScriptUrlInput);
     setScriptFeedback({
       success: true,
-      message: 'URL Web App Apps Script berhasil disimpan ke sistem.',
+      message: cloudSaved
+        ? 'URL Web App Apps Script berhasil disimpan ke Cloud & berlaku di semua perangkat.'
+        : 'URL Web App Apps Script berhasil disimpan ke sistem.',
     });
   };
 

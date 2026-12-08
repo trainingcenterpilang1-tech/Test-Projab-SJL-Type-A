@@ -88,6 +88,9 @@ export default function App() {
   const syncDataFromSheets = useCallback(async (silent: boolean = false) => {
     setSyncStatus((prev) => ({ ...prev, isLoading: true, error: null }));
     try {
+      // Ensure active Spreadsheet ID & Apps Script URL are synchronized from Cloud Database FIRST
+      await syncServerSpreadsheetConfig();
+
       // Sync live exam config, GForm URL/Schema & participants from Cloud Database & Google Sheets
       const [serverCfg, serverGFormCfg, fetchedPeserta, fetchedLogin, fetchedQuestions, fetchedResults] = await Promise.all([
         fetchServerExamConfig(),
@@ -196,7 +199,6 @@ export default function App() {
       }
     });
 
-    syncServerSpreadsheetConfig();
     syncDataFromSheets(true);
 
     // 2. Periodic background polling every 5 seconds
