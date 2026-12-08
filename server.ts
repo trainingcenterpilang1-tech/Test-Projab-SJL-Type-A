@@ -50,7 +50,7 @@ const DEFAULT_EXAM_CONFIG: ExamConfig = {
   passingGrade: 70,
   acakSoal: false,
   isRandomizeQuestions: false,
-  judulUjian: 'Training CSCI H7',
+  judulUjian: 'Test Projap SJL',
   lokasiCabang: 'Indomaret Cabang Surabaya',
   isExamOpen: true,
 };
@@ -382,7 +382,7 @@ app.post('/api/exam/config', (req: Request, res: Response) => {
     passingGrade: Math.min(100, Math.max(0, Number(config.passingGrade) || 70)),
     acakSoal: isRandom,
     isRandomizeQuestions: isRandom,
-    judulUjian: typeof config.judulUjian === 'string' && config.judulUjian.trim() ? config.judulUjian.trim() : 'Training CSCI H7',
+    judulUjian: typeof config.judulUjian === 'string' && config.judulUjian.trim() ? config.judulUjian.trim() : 'Test Projap SJL',
     lokasiCabang: typeof config.lokasiCabang === 'string' && config.lokasiCabang.trim() ? config.lokasiCabang.trim() : 'Indomaret Cabang Surabaya',
     isExamOpen: config.isExamOpen !== undefined ? Boolean(config.isExamOpen) : true,
   };
@@ -1196,7 +1196,7 @@ app.post('/api/sheets/submit', async (req: Request, res: Response) => {
           const returnedId = typeof json.spreadsheetId === 'string' ? json.spreadsheetId.trim() : '';
           if (returnedId && returnedId !== targetSpreadsheetId) {
             deliveryError = `Apps Script menulis ke spreadsheet lain (${json.spreadsheet || returnedId}), bukan ${targetSpreadsheetId}.`;
-          } else if (!returnedId && targetSpreadsheetId !== DEFAULT_SPREADSHEET_ID && json.spreadsheet === 'CSCI H2 Type A') {
+          } else if (!returnedId && targetSpreadsheetId !== DEFAULT_SPREADSHEET_ID && json.spreadsheet === 'Projap SJL Type A') {
             deliveryError = 'Apps Script masih versi lama (menulis ke spreadsheet lama). Perbarui kode Apps Script di menu Admin > Status Google Spreadsheet.';
           } else {
             deliveredToSheet = true;

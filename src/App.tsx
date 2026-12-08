@@ -579,7 +579,7 @@ export default function App() {
       {/* Responsive Footer */}
       <footer className="bg-white border-t border-slate-200 py-3.5 px-4 sm:px-6 text-xs text-slate-500 mt-auto">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 max-w-7xl mx-auto text-center sm:text-left">
-          <span>Bang Ajiib &copy; 2026 Training CSCI - Indomaret</span>
+          <span>Bang Ajiib &copy; 2026 Training Projap SJL - Indomaret</span>
           {!isAdmin ? (
             <button
               onClick={() => setIsAdminModalOpen(true)}

@@ -507,7 +507,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(tsv.replace(/\t/g, ','));
     const link = document.createElement('a');
     link.setAttribute('href', csvContent);
-    link.setAttribute('download', `Hasil_Jawaban_CSCI_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Hasil_Jawaban_ProjapSJL_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -643,7 +643,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-100 mb-2">
             <Settings className="w-3.5 h-3.5 text-blue-400" />
-            <span>Dashboard Administrator Training CSCI</span>
+            <span>Dashboard Administrator Training Projap SJL</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Manajemen Evaluasi & Bank Soal
@@ -1914,7 +1914,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </label>
               <input
                 type="text"
-                value={formConfig.judulUjian || 'Training CSCI H7'}
+                value={formConfig.judulUjian || 'Test Projap SJL'}
                 onChange={(e) => setFormConfig({ ...formConfig, judulUjian: e.target.value })}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />

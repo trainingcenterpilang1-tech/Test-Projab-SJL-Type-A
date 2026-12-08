@@ -1,8 +1,8 @@
 import { Participant, Question, ExamResult, ExamConfig } from '../types';
 
-export const SPREADSHEET_ID = '1Rxb_sZGIgmUFhLhMVG65I-qpdi-v1tpj_c2tAZHsKiQ';
-export const SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1Rxb_sZGIgmUFhLhMVG65I-qpdi-v1tpj_c2tAZHsKiQ/edit?gid=537994683#gid=537994683';
-export const PERMANENT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzmif0OC750DvnqekRcCSJ1JLNCmu--5Pe-pSaig78OL9oOPaFPxB9Cek45GyB8Mfx4/exec';
+export const SPREADSHEET_ID = '1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA';
+export const SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA/edit?gid=2084422778#gid=2084422778';
+export const PERMANENT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxPkHb5aMl0wdldK5kItqWK9Vb4yWT3U7XCHf99i5ZGdjVbbQ7pHruHH1toIIrR7HD8Kw/exec';
 
 export const DATA_PESERTA_SPREADSHEET_ID = '1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA';
 export const DATA_PESERTA_SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1UA25lXcVWwtnzY8Z3MdrUAdRYSzVS1rI3ZAn33TOtnA/edit?gid=740646112#gid=740646112';
@@ -19,7 +19,7 @@ export const DEFAULT_EXAM_CONFIG: ExamConfig = {
   passingGrade: 70,
   acakSoal: false,
   isRandomizeQuestions: false,
-  judulUjian: 'Training CSCI H7',
+  judulUjian: 'Test Projap SJL',
   lokasiCabang: 'Indomaret Cabang Surabaya',
   isExamOpen: true,
 };

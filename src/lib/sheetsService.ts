@@ -147,53 +147,15 @@ export const extractSpreadsheetId = (input: string): string => {
 };
 
 export const getSpreadsheetId = (): string => {
-  try {
-    const custom = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
-    if (
-      custom &&
-      custom.trim() &&
-      custom.trim() !== '1wnzgo6-rhxKLsq6_SqlEowLQKDOFH9YM6fw1MLrbf4Y' &&
-      custom.trim() !== '1-29Ku2aAM0NsTcMROOluG2oim9s_yNr7mKAM1EXjtBo' &&
-      custom.trim() !== '14VuRQes6D3uQuMFkmf9kpruoUKuSGq1T9kAMtN9F7qc'
-    ) {
-      return custom.trim();
-    }
-  } catch {
-    // fallback
-  }
   return SPREADSHEET_ID;
 };
 
 export const getSpreadsheetUrl = (): string => {
-  const id = getSpreadsheetId();
-  try {
-    const customUrl = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL);
-    if (
-      customUrl &&
-      customUrl.trim() &&
-      customUrl.includes(id) &&
-      !customUrl.includes('1wnzgo6-rhxKLsq6_SqlEowLQKDOFH9YM6fw1MLrbf4Y') &&
-      !customUrl.includes('1-29Ku2aAM0NsTcMROOluG2oim9s_yNr7mKAM1EXjtBo') &&
-      !customUrl.includes('14VuRQes6D3uQuMFkmf9kpruoUKuSGq1T9kAMtN9F7qc')
-    ) {
-      return customUrl.trim();
-    }
-  } catch {
-    // fallback
-  }
-  if (id === SPREADSHEET_ID) {
-    return SPREADSHEET_URL;
-  }
-  return `https://docs.google.com/spreadsheets/d/${id}/edit`;
+  return SPREADSHEET_URL;
 };
 
 export const isCustomSpreadsheetConfigured = (): boolean => {
-  try {
-    const custom = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
-    return Boolean(custom && custom.trim() && custom.trim() !== SPREADSHEET_ID);
-  } catch {
-    return false;
-  }
+  return false;
 };
 
 async function saveSpreadsheetConfigToCloud(partial: {
@@ -1184,7 +1146,7 @@ export const fetchServerExamConfig = async (): Promise<ExamConfig | null> => {
               passingGrade: Math.min(100, Math.max(0, Number(parsed.passingGrade) || 70)),
               acakSoal: isRandom,
               isRandomizeQuestions: isRandom,
-              judulUjian: typeof parsed.judulUjian === 'string' && parsed.judulUjian.trim() ? parsed.judulUjian.trim() : 'Training CSCI H7',
+              judulUjian: typeof parsed.judulUjian === 'string' && parsed.judulUjian.trim() ? parsed.judulUjian.trim() : 'Test Projap SJL',
               lokasiCabang: typeof parsed.lokasiCabang === 'string' && parsed.lokasiCabang.trim() ? parsed.lokasiCabang.trim() : 'Indomaret Cabang Surabaya',
               isExamOpen: parsed.isExamOpen !== undefined ? Boolean(parsed.isExamOpen) : true,
             };
@@ -1231,7 +1193,7 @@ export const saveServerExamConfig = async (config: ExamConfig): Promise<{
     passingGrade: Math.min(100, Math.max(0, Number(config.passingGrade) || 70)),
     acakSoal: isRandom,
     isRandomizeQuestions: isRandom,
-    judulUjian: typeof config.judulUjian === 'string' && config.judulUjian.trim() ? config.judulUjian.trim() : 'Training CSCI H7',
+    judulUjian: typeof config.judulUjian === 'string' && config.judulUjian.trim() ? config.judulUjian.trim() : 'Test Projap SJL',
     lokasiCabang: typeof config.lokasiCabang === 'string' && config.lokasiCabang.trim() ? config.lokasiCabang.trim() : 'Indomaret Cabang Surabaya',
     isExamOpen: config.isExamOpen !== undefined ? Boolean(config.isExamOpen) : true,
   };
