@@ -19,7 +19,77 @@ import {
   Phone,
 } from 'lucide-react';
 import { Participant, ExamConfig, ExamResult } from '../types';
-import { getRunningDatePasswords, verifyDailyDatePassword, savePintarCredentialsToSheet } from '../lib/sheetsService';
+import { savePintarCredentialsToSheet } from '../lib/sheetsService';
+
+function validatePhoneNumber(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const cleaned = raw.trim();
+  if (!cleaned) {
+    return { valid: false, normalized: '', error: 'Harap isi Nomor Whatsapp / Handphone Anda terlebih dahulu.' };
+  }
+  if (!/^[+\d\s-]+$/.test(cleaned)) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error: 'Nomor Whatsapp ditolak: hanya boleh berisi angka nomor handphone (contoh: 081234567890).',
+    };
+  }
+  const compact = cleaned.replace(/[\s-]/g, '');
+  const isMobilePattern = /^(?:\+62|62|0)?8[1-9][0-9]{7,11}$/.test(compact);
+  const isRepeatedDigits = /^(?:\+62|62|0)?8(\d)\1{6,}$/.test(compact);
+  if (!isMobilePattern || isRepeatedDigits) {
+    return {
+      valid: false,
+      normalized: compact,
+      error: 'Nomor Whatsapp ditolak: masukkan nomor handphone aktif Indonesia yang valid (contoh: 081234567890 atau +6281234567890).',
+    };
+  }
+  return { valid: true, normalized: compact };
+}
+
+function validateEmailAddress(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const cleaned = raw.trim();
+  if (!cleaned) {
+    return { valid: false, normalized: '', error: 'Harap isi Email PINTAR Anda secara manual terlebih dahulu.' };
+  }
+  if (/\s/.test(cleaned)) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error: 'Email ditolak: format email tidak boleh mengandung spasi (contoh: nama@gmail.com).',
+    };
+  }
+  const emailRegex = /^[a-zA-Z0-9](?:[a-zA-Z0-9._+-]*[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
+  const tldRegex = /\.[a-zA-Z]{2,}$/;
+  if (cleaned.includes('..') || !emailRegex.test(cleaned) || !tldRegex.test(cleaned)) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error: 'Email ditolak: masukkan format email yang valid seperti @gmail.com atau domain email resmi lainnya.',
+    };
+  }
+  const domain = cleaned.split('@')[1]?.toLowerCase() || '';
+  const typoDomains = new Set([
+    'gmail.con',
+    'gmail.cm',
+    'gmail.co',
+    'gamil.com',
+    'gmial.com',
+    'gmal.com',
+    'yaho.com',
+    'yahoo.con',
+    'yhoo.com',
+    'outlok.com',
+    'hotmai.com',
+  ]);
+  if (typoDomains.has(domain)) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error: `Email ditolak: domain "@${domain}" tidak valid. Periksa kembali penulisan email Anda (misalnya @gmail.com).`,
+    };
+  }
+  return { valid: true, normalized: cleaned };
+}
 
 interface ParticipantLoginProps {
   participants: Participant[];
@@ -76,10 +146,15 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
     );
 
     if (foundByNik) {
-      // Password validation: dynamic running date password (format: Tahun, Bulan, Tanggal) or custom password from sheet
-      const isDailyPass = verifyDailyDatePassword(cleanPass);
-      const isCustomPass = Boolean(foundByNik.password && foundByNik.password.trim() === cleanPass);
-      if (isDailyPass || isCustomPass) {
+      // Validasi password diambil dari sheet Data_Peserta kolom H (Password Login)
+      const expectedPass = (foundByNik.password || '').trim();
+      if (!expectedPass) {
+        setErrorMsg(
+          'Password login untuk NIK ini belum diisi pada sheet Data_Peserta kolom H. Silakan hubungi trainer pengajar.'
+        );
+        return;
+      }
+      if (expectedPass === cleanPass) {
         const kodeToko = foundByNik.kodeToko || (foundByNik.toko?.includes(' - ') ? foundByNik.toko.split(' - ')[0].trim() : '');
         const namaToko = foundByNik.namaToko || (foundByNik.toko?.includes(' - ') ? foundByNik.toko.split(' - ')[1].trim() : foundByNik.toko || '');
         const verifiedUser: Participant = {
@@ -106,6 +181,11 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
     }
   };
 
+  const phoneValidation = validatePhoneNumber(nomorWa);
+  const emailValidation = validateEmailAddress(emailPintar);
+  const hasInvalidPhone = nomorWa.trim().length > 0 && !phoneValidation.valid;
+  const hasInvalidEmail = emailPintar.trim().length > 0 && !emailValidation.valid;
+
   const handleStartExam = async () => {
     if (!authenticatedUser || isSavingPintar) return;
 
@@ -113,13 +193,13 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
     const cleanEmail = emailPintar.trim();
     const cleanPintarPass = passwordPintar.trim();
 
-    if (!cleanWa) {
-      setValidationError('Harap isi Nomor Whatsapp Anda terlebih dahulu.');
+    if (!phoneValidation.valid) {
+      setValidationError(phoneValidation.error || 'Format Nomor Whatsapp / Handphone tidak valid.');
       return;
     }
 
-    if (!cleanEmail) {
-      setValidationError('Harap isi Email PINTAR Anda secara manual terlebih dahulu.');
+    if (!emailValidation.valid) {
+      setValidationError(emailValidation.error || 'Format Email tidak valid.');
       return;
     }
 
@@ -139,8 +219,8 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
       await Promise.race([
         savePintarCredentialsToSheet({
           nik: authenticatedUser.nik,
-          nomorWa: cleanWa,
-          emailPintar: cleanEmail,
+          nomorWa: phoneValidation.normalized || cleanWa,
+          emailPintar: emailValidation.normalized || cleanEmail,
           passwordPintar: cleanPintarPass,
           sheetRowIndex: authenticatedUser.sheetRowIndex,
         }),
@@ -154,8 +234,8 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
 
     onLoginSuccess({
       ...authenticatedUser,
-      nomorWa: cleanWa,
-      emailPintar: cleanEmail,
+      nomorWa: phoneValidation.normalized || cleanWa,
+      emailPintar: emailValidation.normalized || cleanEmail,
       passwordPintar: cleanPintarPass,
       jabatan: authenticatedUser.jabatan || 'CALON STORE CREW BOY (SCB)',
       tipeUjian: 'Post Test',
@@ -337,7 +417,7 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
                 htmlFor="nomor-wa-input"
                 className="block text-xs font-bold text-slate-700 mb-1"
               >
-                Nomor Whatsapp <span className="text-rose-500">*</span>
+                Nomor Whatsapp / Handphone <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -346,16 +426,35 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
                 <input
                   id="nomor-wa-input"
                   type="tel"
+                  inputMode="tel"
                   value={nomorWa}
                   onChange={(e) => {
                     setNomorWa(e.target.value);
                     if (validationError) setValidationError(null);
                   }}
-                  placeholder="Masukkan Nomor Whatsapp Anda"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  placeholder="Contoh: 081234567890"
+                  className={`w-full pl-9 pr-3 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition-colors ${
+                    hasInvalidPhone
+                      ? 'border-rose-400 focus:ring-rose-500 focus:border-rose-500 bg-rose-50/40'
+                      : nomorWa.trim() && phoneValidation.valid
+                      ? 'border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500'
+                      : 'border-slate-300 focus:ring-blue-500 focus:border-blue-500'
+                  }`}
                   required
                 />
               </div>
+              {hasInvalidPhone && (
+                <p className="mt-1 text-[11px] text-rose-600 font-semibold flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{phoneValidation.error}</span>
+                </p>
+              )}
+              {nomorWa.trim() !== '' && phoneValidation.valid && (
+                <p className="mt-1 text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Format nomor handphone / WA valid</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -377,11 +476,29 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
                     setEmailPintar(e.target.value);
                     if (validationError) setValidationError(null);
                   }}
-                  placeholder="Masukkan Email PINTAR Anda"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  placeholder="Contoh: nama@gmail.com"
+                  className={`w-full pl-9 pr-3 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition-colors ${
+                    hasInvalidEmail
+                      ? 'border-rose-400 focus:ring-rose-500 focus:border-rose-500 bg-rose-50/40'
+                      : emailPintar.trim() && emailValidation.valid
+                      ? 'border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500'
+                      : 'border-slate-300 focus:ring-blue-500 focus:border-blue-500'
+                  }`}
                   required
                 />
               </div>
+              {hasInvalidEmail && (
+                <p className="mt-1 text-[11px] text-rose-600 font-semibold flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{emailValidation.error}</span>
+                </p>
+              )}
+              {emailPintar.trim() !== '' && emailValidation.valid && (
+                <p className="mt-1 text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Format email valid</span>
+                </p>
+              )}
             </div>
 
             <div>
@@ -459,24 +576,15 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
                 <span className="font-bold text-amber-900">
                   Anda Sudah Mengerjakan Ujian Ini
                 </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    userResult.statusKelulusan === 'LULUS'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  {userResult.statusKelulusan}
-                </span>
               </div>
               <p className="text-amber-800 mb-2.5">
-                Skor Anda: <strong>{userResult.skor}/100</strong> dengan durasi pengerjaan <strong>{userResult.durasiFormatted}</strong>.
+                Pengerjaan ujian Anda telah berhasil dikirim dengan durasi pengerjaan <strong>{userResult.durasiFormatted}</strong>.
               </p>
               <button
                 onClick={() => onViewResult(userResult)}
                 className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-xs cursor-pointer"
               >
-                Lihat Laporan Hasil Nilai
+                Lihat Bukti Pengiriman Ujian
               </button>
             </div>
           )}
@@ -488,7 +596,7 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
               <span>SISTEM PENGAWASAN ANTI-KECURANGAN</span>
             </div>
             <p className="text-[11px] text-amber-800 leading-relaxed">
-              Selama ujian berlangsung, <strong>dilarang keras membuka aplikasi lain, melakukan multitasking, berpindah tab browser, atau keluar dari web</strong>. Jika terdeteksi, <strong>jawaban otomatis terkirim dan nilai langsung muncul & terkunci</strong>!
+              Selama ujian berlangsung, <strong>dilarang keras membuka aplikasi lain, melakukan multitasking, berpindah tab browser, atau keluar dari web</strong>. Jika terdeteksi, sistem memberikan <strong>peringatan sebanyak 2x</strong>, dan pada pelanggaran <strong>ke-3x jawaban otomatis terkirim &amp; akses ujian langsung terkunci</strong>!
             </p>
           </div>
 
@@ -508,7 +616,7 @@ export const ParticipantLogin: React.FC<ParticipantLoginProps> = ({
                   onClick={() => onViewResult(userResult)}
                   className="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <span>Lihat Laporan Hasil Nilai Akhir</span>
+                  <span>Lihat Bukti Pengiriman Ujian</span>
                 </button>
               </div>
 

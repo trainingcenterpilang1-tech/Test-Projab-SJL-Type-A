@@ -238,6 +238,21 @@ function resolveScriptUrl(_url?: string): string {
   return DEFAULT_APPS_SCRIPT_URL;
 }
 
+function formatWibDateTime(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')}`;
+}
+
 // Helper: Format one result row for Google Sheets API (matches Hasil_Jawaban headers)
 function formatExamRow(result: any): any[] {
   const currentKode = result.kodeToko || 'TC';
@@ -249,7 +264,7 @@ function formatExamRow(result: any): any[] {
     questionAnswers.push(ansMap[q] || ansMap[String(q)] || '-');
   }
   return [
-    result.timestamp || new Date().toLocaleString('id-ID'),
+    result.timestamp || formatWibDateTime(),
     result.nik,
     result.nama,
     currentKode,
@@ -577,6 +592,7 @@ app.get('/api/sheets/peserta', async (req: Request, res: Response) => {
     const waIdx = findCol(['NOMOR_WA', 'NO_WA', 'WA', 'NOMORWA'], 4);
     const emailIdx = findCol(['EMAIL_PINTAR', 'EMAILPINTAR', 'EMAIL'], 5);
     const passIdx = findCol(['PASSWORD_PINTAR', 'PASSWORDPINTAR'], 6);
+    const loginPassIdx = findCol(['PASSWORD_LOGIN', 'PASSWORDLOGIN', 'PASSWORD', 'PASS_LOGIN', 'SANDI'], 7);
 
     const pintarBackup = readPintarBackup();
     const participants: any[] = [];
@@ -593,11 +609,13 @@ app.get('/api/sheets/peserta', async (req: Request, res: Response) => {
       const nomorWa = getCellStr(c[waIdx]);
       const sheetEmail = getCellStr(c[emailIdx]);
       const sheetPass = getCellStr(c[passIdx]);
+      const sheetLoginPass = getCellStr(c[loginPassIdx]);
       const backup = pintarBackup[nik];
 
       participants.push({
         nik,
         nama,
+        password: sheetLoginPass,
         kodeToko,
         namaToko,
         toko: kodeToko && namaToko ? `${kodeToko} - ${namaToko}` : (namaToko || kodeToko || ''),

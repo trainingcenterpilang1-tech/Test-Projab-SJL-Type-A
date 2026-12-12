@@ -24,7 +24,6 @@ import {
   saveCachedDataLogin,
   saveCachedParticipants,
   getSpreadsheetUrl,
-  getRunningDatePasswords,
 } from '../lib/sheetsService';
 
 interface ParticipantManagementProps {
@@ -51,12 +50,10 @@ export const ParticipantManagement: React.FC<ParticipantManagementProps> = ({
   const pageSize = 50;
   const [deletingParticipant, setDeletingParticipant] = useState<Participant | null>(null);
 
-  const todayPasswordInfo = getRunningDatePasswords();
-
   // New Participant Form State
   const [newNik, setNewNik] = useState('');
   const [newNama, setNewNama] = useState('');
-  const [newPassword, setNewPassword] = useState(todayPasswordInfo.primary);
+  const [newPassword, setNewPassword] = useState('123456');
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -155,12 +152,12 @@ export const ParticipantManagement: React.FC<ParticipantManagementProps> = ({
                 <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
                   Menu Data Peserta (Data Akun Login)
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                  Password Hari Ini: {todayPasswordInfo.primary}
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-900 border border-blue-300">
+                  Sumber: Sheet Data_Peserta Kolom H
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Password seluruh peserta otomatis mengikuti tanggal berjalan format <strong>Tahun, Bulan, Tanggal (YYYYMMDD)</strong>.
+                Password login peserta diambil langsung dari sheet <strong>Data_Peserta</strong> kolom <strong>H (Password Login)</strong>.
               </p>
             </div>
           </div>
@@ -208,9 +205,9 @@ export const ParticipantManagement: React.FC<ParticipantManagementProps> = ({
           </div>
 
           <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-100">
-            <span className="text-[11px] text-blue-700 block">Password Standar</span>
-            <span className="text-lg font-black text-blue-800 font-mono">123</span>
-            <span className="text-[10px] text-blue-600 block">Sesuai spreadsheet</span>
+            <span className="text-[11px] text-blue-700 block">Sumber Password</span>
+            <span className="text-lg font-black text-blue-800 font-mono">Kolom H</span>
+            <span className="text-[10px] text-blue-600 block">Sheet Data_Peserta</span>
           </div>
         </div>
       </div>
@@ -297,7 +294,7 @@ export const ParticipantManagement: React.FC<ParticipantManagementProps> = ({
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/70 font-mono text-blue-900 text-[11px] font-bold border border-blue-200">
                           <KeyRound className="w-3 h-3 text-amber-600" />
-                          {showPasswords ? (p.password || todayPasswordInfo.primary) : '••••••'}
+                          {showPasswords ? (p.password || '-') : '••••••'}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -457,7 +454,7 @@ export const ParticipantManagement: React.FC<ParticipantManagementProps> = ({
                   required
                 />
                 <span className="text-[10px] text-slate-400 mt-1 block">
-                  Password ujian peserta mengikuti tanggal berjalan format YYYYMMDD.
+                  Password login peserta mengikuti nilai pada sheet Data_Peserta kolom H.
                 </span>
               </div>
 
